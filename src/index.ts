@@ -1,59 +1,45 @@
-import express from 'express'
-import path from 'path'
-import { fileURLToPath } from 'url'
-import telegramRoute from "./telegram";
+import express, { Request, Response } from 'express';
 
 const app = express();
 app.use(express.json());
 
-// مسیر جدید
-app.use("/api", telegramRoute);
+// Environment Variables تلگرام
+const TELEGRAM_BOT_TOKEN = process.env.TELEGRAM_BOT_TOKEN;
+const TELEGRAM_CHAT_ID = process.env.TELEGRAM_CHAT_ID;
 
+if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
+  console.warn("Telegram ENV not set! Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID in Vercel");
+}
 
+// API ساده برای ارسال پیام به تلگرام
+app.post('/send', async (req: Request, res: Response) => {
+  try {
+    const { message } = req.body;
+    if (!message) return res.status(400).json({ error: 'message is required' });
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
+    if (!TELEGRAM_BOT_TOKEN || !TELEGRAM_CHAT_ID) {
+      return res.status(500).json({ error: 'Telegram ENV not set' });
+    }
 
-// Home route - HTML
-app.get('/', (req, res) => {
-  res.type('html').send(`
-    <!doctype html>
-    <html>
-      <head>
-        <meta charset="utf-8"/>
-        <title>Express on Vercel</title>
-        <link rel="stylesheet" href="/style.css" />
-      </head>
-      <body>
-        <nav>
-          <a href="/">Home</a>
-          <a href="/about">About</a>
-          <a href="/api-data">API Data</a>
-          <a href="/healthz">Health</a>
-        </nav>
-        <h1>Welcome to Express on Vercel 🚀</h1>
-        <p>This is a minimal example without a database or forms.</p>
-        <img src="/logo.png" alt="Logo" width="120" />
-      </body>
-    </html>
-  `)
-})
+    const tgUrl = `https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage`;
+    const response = await fetch(tgUrl, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ chat_id: TELEGRAM_CHAT_ID, text: message }),
+    });
 
-app.get('/about', function (req, res) {
-  res.sendFile(path.join(__dirname, '..', 'components', 'about.htm'))
-})
+    const data = await response.json();
+    res.status(200).json({ success: true, data });
 
-// Example API endpoint - JSON
-app.get('/api-data', (req, res) => {
-  res.json({
-    message: 'Here is some sample API data',
-    items: ['apple', 'banana', 'cherry'],
-  })
-})
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ error: 'Telegram API error', details: String(err) });
+  }
+});
 
-// Health check
-app.get('/healthz', (req, res) => {
-  res.status(200).json({ status: 'ok', timestamp: new Date().toISOString() })
-})
+// یک صفحه Home ساده
+app.get('/', (req: Request, res: Response) => {
+  res.send('<h1>Express on Vercel ✅</h1><p>Try POST /send with JSON {"message":"Hello"} </p>');
+});
 
-export default app
+export default app;
