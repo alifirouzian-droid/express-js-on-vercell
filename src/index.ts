@@ -14,8 +14,6 @@ app.use("/api", telegramRoute);
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
-const app = express()
-
 // Home route - HTML
 app.get('/', (req, res) => {
   res.type('html').send(`
